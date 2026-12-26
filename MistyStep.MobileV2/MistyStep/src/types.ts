@@ -29,3 +29,6 @@ export type WorkoutRecord = {
   exerciseProgramId: string;
   reps: number;
 };
+
+export type ThemeMode = "light" | "dark";
+export type AppLanguage = "en-GB" | "da-DK";

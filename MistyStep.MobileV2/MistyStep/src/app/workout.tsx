@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Pressable,
@@ -9,8 +9,9 @@ import {
 } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 
-import { ActionButton, Screen, sharedStyles } from "@/components/ui";
-import { colors } from "@/constants/app-theme";
+import { ActionButton, Screen, useSharedStyles } from "@/components/ui";
+import { ModalSheet } from "@/components/modals/base";
+import { getPalette } from "@/constants/app-theme";
 import { saveWorkoutRecords } from "@/database";
 import type { WorkoutRecord } from "@/types";
 import { formatDuration, newId, showError } from "@/utilities/util";
@@ -18,16 +19,22 @@ import { useAppData } from "@/state/app-context";
 
 export default function WorkoutScreen() {
   const { programId } = useLocalSearchParams<{ programId?: string }>();
-  const { activeWorkout, records, setActiveWorkout, reload } = useAppData();
+  const { activeWorkout, records, setActiveWorkout, reload, language, t, theme } = useAppData();
+  const styles = useMemo(() => createStyles(getPalette(theme)), [theme]);
+  const sharedStyles = useSharedStyles();
   const advancing = useRef(false);
+  const [completion, setCompletion] = useState<{ programId: string; recordSet: string } | null>(null);
   const workout = activeWorkout?.program.id === programId ? activeWorkout : null;
 
   const advance = useCallback(async () => {
     const current = activeWorkout;
-    if (!current || current.program.id !== programId || advancing.current) return;
+    if (!current || current.program.id !== programId || advancing.current || completion) return;
     const reps = Number(current.reps);
     if (!Number.isFinite(reps) || reps < 0) {
-      Alert.alert("Invalid repetitions", "Enter a valid number of repetitions before continuing.");
+      Alert.alert(
+        t("Invalid repetitions"),
+        t("Enter a valid number of repetitions before continuing."),
+      );
       return;
     }
 
@@ -44,11 +51,13 @@ export default function WorkoutScreen() {
       await saveWorkoutRecords([record]);
 
       if (current.index === current.exercises.length - 1) {
-        setActiveWorkout(null);
-        router.replace({
-          pathname: "/results",
-          params: { programId: current.program.id, recordSet: current.recordSet },
-        });
+        setActiveWorkout({ ...current, deadlineAt: null, remainingSeconds: null });
+        try {
+          await reload();
+        } catch (error) {
+          showError(error, language);
+        }
+        setCompletion({ programId: current.program.id, recordSet: current.recordSet });
         return;
       }
 
@@ -65,14 +74,14 @@ export default function WorkoutScreen() {
       try {
         await reload();
       } catch (error) {
-        showError(error);
+        showError(error, language);
       }
     } catch (error) {
-      showError(error);
+      showError(error, language);
     } finally {
       advancing.current = false;
     }
-  }, [activeWorkout, programId, reload, setActiveWorkout]);
+  }, [activeWorkout, completion, language, programId, reload, setActiveWorkout, t]);
 
   const deadlineAt = workout?.deadlineAt;
   const phase = workout?.phase;
@@ -115,17 +124,17 @@ export default function WorkoutScreen() {
       });
       return;
     }
-    void advance();
+    void Promise.resolve().then(advance);
   }, [advance, deadlineAt, pauseDuration, phase, remainingSeconds, setActiveWorkout]);
 
   const exitWorkout = () => {
     Alert.alert(
-      "Exit workout?",
-      "The current exercise will not be recorded. Completed exercises will remain in your records.",
+      t("Exit workout?"),
+      t("The current exercise will not be recorded. Completed exercises will remain in your records."),
       [
-        { text: "Keep going", style: "cancel" },
+        { text: t("Keep going"), style: "cancel" },
         {
-          text: "Exit",
+          text: t("Exit"),
           style: "destructive",
           onPress: () => {
             setActiveWorkout(null);
@@ -140,9 +149,11 @@ export default function WorkoutScreen() {
     return (
       <Screen>
         <View style={styles.missing}>
-          <Text style={styles.title}>Workout not found</Text>
-          <Text style={sharedStyles.muted}>Start a program from the Programs tab to begin a workout.</Text>
-          <ActionButton label="Back to programs" onPress={() => router.replace("/(tabs)/programs")} />
+          <Text style={styles.title}>{t("Workout not found")}</Text>
+          <Text style={sharedStyles.muted}>
+            {t("Start a program from the Programs tab to begin a workout.")}
+          </Text>
+          <ActionButton label={t("Back to programs")} onPress={() => router.replace("/(tabs)/programs")} />
         </View>
       </Screen>
     );
@@ -155,11 +166,19 @@ export default function WorkoutScreen() {
       const completedExercise = workout.exercises.find((item) => item.id === record.exerciseId);
       return sum + record.reps * (completedExercise?.pointsPerRep ?? 0);
     }, 0);
-  const viewResults = () => {
+  const continueToResults = () => {
+    if (!completion) return;
     setActiveWorkout(null);
-    router.push({
+    router.replace({
       pathname: "/results",
-      params: { programId: workout.program.id, recordSet: workout.recordSet },
+      params: completion,
+    });
+  };
+  const reviewRepetitions = () => {
+    if (!completion) return;
+    router.replace({
+      pathname: "/workout-review",
+      params: completion,
     });
   };
 
@@ -167,7 +186,7 @@ export default function WorkoutScreen() {
     <Screen>
       <View style={styles.header}>
         <Pressable accessibilityRole="button" onPress={exitWorkout} style={styles.backButton}>
-          <Text style={styles.backLabel}>Exit</Text>
+          <Text style={styles.backLabel}>{t("Exit")}</Text>
         </Pressable>
         <Text style={styles.programName} numberOfLines={1}>{workout.program.name}</Text>
         <View style={styles.headerSpacer} />
@@ -175,62 +194,74 @@ export default function WorkoutScreen() {
 
       <View style={styles.content}>
         <Text style={styles.eyebrow}>
-          EXERCISE {workout.index + 1} OF {workout.exercises.length}
+          {t("EXERCISE {0} OF {1}", workout.index + 1, workout.exercises.length)}
         </Text>
         {workout.index + 1 < workout.exercises.length && (
-          <Text style={sharedStyles.muted}>Up next · {workout.exercises[workout.index + 1].name}</Text>
+          <Text style={sharedStyles.muted}>
+            {t("Up next · {0}", workout.exercises[workout.index + 1].name)}
+          </Text>
         )}
         <View style={styles.exerciseCard}>
-          <Text style={styles.phase}>{workout.phase === "pause" ? "REST" : "CURRENT EXERCISE"}</Text>
-          <Text style={styles.exerciseName}>
-            {workout.phase === "pause" ? "Take a breather" : exercise.name}
+          <Text style={styles.phase}>
+            {workout.phase === "pause" ? t("REST") : t("CURRENT EXERCISE")}
           </Text>
-          {workout.phase === "exercise" && (
-            <>
-              <Text style={sharedStyles.muted}>{exercise.pointsPerRep} points per rep</Text>
-              <Text style={styles.repsLabel}>Repetitions</Text>
-              <TextInput
-                accessibilityLabel="Repetitions"
-                editable={workout.phase === "exercise"}
-                keyboardType="decimal-pad"
-                onChangeText={(reps) =>
-                  setActiveWorkout((current) => current ? { ...current, reps } : null)
-                }
-                selectTextOnFocus
-                style={styles.repsInput}
-                value={workout.reps}
-              />
-            </>
-          )}
+          <Text style={styles.exerciseName}>{exercise.name}</Text>
+          <Text style={sharedStyles.muted}>
+            {exercise.pointsPerRep} {t("points per rep")}
+          </Text>
+          <Text style={styles.repsLabel}>{t("Repetitions")}</Text>
+          <TextInput
+            accessibilityLabel="Repetitions"
+            keyboardType="decimal-pad"
+            onChangeText={(reps) =>
+              setActiveWorkout((current) => current ? { ...current, reps } : null)
+            }
+            selectTextOnFocus
+            style={styles.repsInput}
+            value={workout.reps}
+          />
           {workout.remainingSeconds !== null && (
             <Text accessibilityLiveRegion="polite" style={styles.timer}>
               {formatDuration(workout.remainingSeconds)}
             </Text>
           )}
         </View>
-        <Text style={sharedStyles.muted}>Workout score so far: {completedPoints.toFixed(2)} points</Text>
+        <Text style={sharedStyles.muted}>
+          {t("Workout score so far: {0} points", completedPoints.toFixed(2))}
+        </Text>
         <View style={styles.actions}>
           <ActionButton
-            label={workout.phase === "pause"
+            label={t(workout.phase === "pause"
               ? "Skip rest"
               : workout.index === workout.exercises.length - 1
                 ? "Finish workout"
-                : "Next exercise"}
+                : "Next exercise")}
             onPress={() => void advance()}
           />
-          <ActionButton
-            kind="secondary"
-            label="View results"
-            onPress={viewResults}
-          />
-          <ActionButton kind="secondary" label="Exit workout" onPress={exitWorkout} />
+          <ActionButton kind="secondary" label={t("Exit workout")} onPress={exitWorkout} />
         </View>
       </View>
+      <ModalSheet
+        onRequestClose={continueToResults}
+        visible={completion !== null}
+      >
+        <View style={styles.completionPrompt}>
+          <Text style={styles.promptTitle}>{t("Review repetitions")}</Text>
+          <Text style={sharedStyles.muted}>{t("Would you like to review your repetitions?")}</Text>
+          <ActionButton label={t("Yes, review")} onPress={reviewRepetitions} />
+          <ActionButton
+            kind="secondary"
+            label={t("Continue to results")}
+            onPress={continueToResults}
+          />
+        </View>
+      </ModalSheet>
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(colors: ReturnType<typeof getPalette>) {
+  return StyleSheet.create({
   header: {
     minHeight: 54,
     paddingHorizontal: 18,
@@ -270,5 +301,8 @@ const styles = StyleSheet.create({
   timer: { color: colors.primary, textAlign: "center", fontSize: 39, fontWeight: "700", paddingVertical: 5 },
   actions: { gap: 9, marginTop: "auto", paddingBottom: 14 },
   missing: { flex: 1, justifyContent: "center", padding: 24, gap: 14 },
-  title: { color: colors.text, fontSize: 21, fontWeight: "700" },
-});
+    title: { color: colors.text, fontSize: 21, fontWeight: "700" },
+    completionPrompt: { gap: 12, paddingBottom: 8 },
+    promptTitle: { color: colors.text, fontSize: 21, fontWeight: "700" },
+  });
+}

@@ -41,6 +41,10 @@ export async function initializeDatabase(): Promise<void> {
       program_id TEXT NOT NULL,
       reps REAL NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS app_settings (
+      key TEXT PRIMARY KEY NOT NULL,
+      value TEXT NOT NULL
+    );
   `);
 
   const programColumns = await db.getAllAsync<{ name: string }>("PRAGMA table_info(programs)");
@@ -178,6 +182,39 @@ export async function saveWorkoutRecords(records: WorkoutRecord[]): Promise<void
   });
 }
 
+export async function updateWorkoutRecords(records: WorkoutRecord[]): Promise<void> {
+  const db = await databasePromise;
+  await db.withTransactionAsync(async () => {
+    for (const record of records) {
+      if (!Number.isFinite(record.reps) || record.reps < 0) {
+        throw new Error("Repetitions must be a non-negative number.");
+      }
+      await upsertRecord(db, record);
+    }
+  });
+}
+
+export async function getAppSetting(key: "theme" | "language"): Promise<string | null> {
+  const db = await databasePromise;
+  const row = await db.getFirstAsync<{ value: string }>(
+    "SELECT value FROM app_settings WHERE key = ?",
+    key,
+  );
+  return row?.value ?? null;
+}
+
+export async function setAppSetting(
+  key: "theme" | "language",
+  value: string,
+): Promise<void> {
+  const db = await databasePromise;
+  await db.runAsync(
+    "INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    key,
+    value,
+  );
+}
+
 export async function getWorkoutRecords(): Promise<WorkoutRecord[]> {
   const db = await databasePromise;
   const rows = await db.getAllAsync<{
@@ -187,6 +224,31 @@ export async function getWorkoutRecords(): Promise<WorkoutRecord[]> {
     program_id: string;
     reps: number;
   }>("SELECT id, record_set, exercise_id, program_id, reps FROM records ORDER BY record_set DESC");
+  return rows.map((row) => ({
+    id: row.id,
+    recordSet: row.record_set,
+    exerciseId: row.exercise_id,
+    exerciseProgramId: row.program_id,
+    reps: row.reps,
+  }));
+}
+
+export async function getWorkoutRecordsForSession(
+  programId: string,
+  recordSet: string,
+): Promise<WorkoutRecord[]> {
+  const db = await databasePromise;
+  const rows = await db.getAllAsync<{
+    id: string;
+    record_set: string;
+    exercise_id: string;
+    program_id: string;
+    reps: number;
+  }>(
+    "SELECT id, record_set, exercise_id, program_id, reps FROM records WHERE program_id = ? AND record_set = ?",
+    programId,
+    recordSet,
+  );
   return rows.map((row) => ({
     id: row.id,
     recordSet: row.record_set,

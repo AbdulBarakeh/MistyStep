@@ -2,15 +2,25 @@ import { useMemo } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { ActionButton, Card, EmptyState, PageHeading, PageScroll, Screen, sharedStyles } from "@/components/ui";
-import { colors } from "@/constants/app-theme";
+import {
+  ActionButton,
+  Card,
+  EmptyState,
+  PageHeading,
+  PageScroll,
+  Screen,
+  useSharedStyles,
+} from "@/components/ui";
+import { getPalette } from "@/constants/app-theme";
 import { useAppData } from "@/state/app-context";
 import type { WorkoutRecord } from "@/types";
 import { formatRecordSet } from "@/utilities/util";
 
 export default function RecordsScreen() {
   const { programId } = useLocalSearchParams<{ programId?: string }>();
-  const { exercises, programs, records } = useAppData();
+  const { exercises, programs, records, language, t, theme } = useAppData();
+  const styles = useMemo(() => createStyles(getPalette(theme)), [theme]);
+  const sharedStyles = useSharedStyles();
   const program = programs.find((item) => item.id === programId);
   const workouts = useMemo(() => {
     const grouped = new Map<string, WorkoutRecord[]>();
@@ -33,18 +43,24 @@ export default function RecordsScreen() {
     <Screen>
       <View style={styles.header}>
         <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.backButton}>
-          <Text style={styles.backLabel}>‹ Back</Text>
+          <Text style={styles.backLabel}>‹ {t("Back")}</Text>
         </Pressable>
       </View>
       <PageScroll>
         <PageHeading
-          title={program?.name ?? (programId ? "Workout records" : "Workout history")}
-          subtitle="A record of every completed session."
+          title={program?.name ?? t(programId ? "Workout records" : "Workout history")}
+          subtitle={t("A record of every completed session.")}
         />
         {programId && !program ? (
-          <EmptyState title="Workout not found" detail="This program is no longer available." />
+          <EmptyState
+            title={t("Workout not found")}
+            detail={t("This program is no longer available.")}
+          />
         ) : workouts.length === 0 ? (
-          <EmptyState title="No workout records" detail="Completed workouts will appear here." />
+          <EmptyState
+            title={t("No workout records")}
+            detail={t("Completed workouts will appear here.")}
+          />
         ) : workouts.map(({ key, records: sessionRecords, recordSet, programId: sessionProgramId }) => {
           const sessionProgram = programs.find((item) => item.id === sessionProgramId);
           const points = sessionRecords.reduce((sum, record) => {
@@ -53,15 +69,15 @@ export default function RecordsScreen() {
           }, 0);
           return (
             <Card key={key}>
-              <Text style={sharedStyles.cardTitle}>{sessionProgram?.name ?? "Deleted program"}</Text>
-              <Text style={sharedStyles.muted}>{formatRecordSet(recordSet)}</Text>
+              <Text style={sharedStyles.cardTitle}>{sessionProgram?.name ?? t("Deleted program")}</Text>
+              <Text style={sharedStyles.muted}>{formatRecordSet(recordSet, language)}</Text>
               <Text style={styles.points}>
-                {sessionRecords.length} exercises · {points.toFixed(2)} points
+                {t("{0} exercises · {1} points", sessionRecords.length, points.toFixed(2))}
               </Text>
               <View style={styles.details}>
                 <ActionButton
                   kind="secondary"
-                  label="View details"
+                  label={t("View details")}
                   onPress={() => router.push({
                     pathname: "/record-details",
                     params: { programId: sessionProgramId, recordSet },
@@ -76,10 +92,12 @@ export default function RecordsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(colors: ReturnType<typeof getPalette>) {
+  return StyleSheet.create({
   header: { minHeight: 48, justifyContent: "center", paddingHorizontal: 18 },
   backButton: { minHeight: 42, justifyContent: "center", alignSelf: "flex-start" },
   backLabel: { color: colors.primary, fontSize: 15, fontWeight: "600" },
   points: { color: colors.primary, fontSize: 14, fontWeight: "700" },
   details: { marginTop: 4 },
-});
+  });
+}

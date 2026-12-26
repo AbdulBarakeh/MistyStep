@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Alert, StyleSheet, Text, View } from "react-native";
 
-import { colors } from "@/constants/app-theme";
-import { ActionButton, FormField, sharedStyles } from "@/components/ui";
+import { getPalette } from "@/constants/app-theme";
+import { ActionButton, FormField, useSharedStyles } from "@/components/ui";
+import { useAppData } from "@/state/app-context";
 import type { Exercise } from "@/types";
 import { newId } from "@/utilities/util";
 
@@ -15,6 +16,9 @@ export function ExerciseForm({
   onCancel: () => void;
   onSave: (exercise: Exercise) => Promise<void>;
 }) {
+  const { theme, t } = useAppData();
+  const styles = useMemo(() => createStyles(getPalette(theme)), [theme]);
+  const sharedStyles = useSharedStyles();
   const [name, setName] = useState(initial?.name ?? "");
   const [points, setPoints] = useState(String(initial?.pointsPerRep ?? 1));
   const [saving, setSaving] = useState(false);
@@ -31,7 +35,10 @@ export function ExerciseForm({
         pointsPerRep: pointsValue,
       });
     } catch (error) {
-      Alert.alert("Could not save exercise", error instanceof Error ? error.message : "Please try again.");
+      Alert.alert(
+        t("Could not save exercise"),
+        error instanceof Error ? t(error.message) : t("Please try again."),
+      );
     } finally {
       setSaving(false);
     }
@@ -39,35 +46,41 @@ export function ExerciseForm({
 
   return (
     <View style={styles.content}>
-      <Text style={styles.title}>{initial ? "Edit exercise" : "New exercise"}</Text>
+      <Text style={styles.title}>{t(initial ? "Edit exercise" : "New exercise")}</Text>
       <FormField
         autoFocus
-        label="Exercise name"
+        label={t("Exercise name")}
         onChangeText={setName}
-        placeholder="e.g. Pushups"
+        placeholder={t("e.g. Pushups")}
         returnKeyType="next"
         value={name}
       />
       <FormField
-        label="Points per rep"
+        label={t("Points per rep")}
         keyboardType="decimal-pad"
         onChangeText={setPoints}
         value={points}
       />
       <View style={sharedStyles.row}>
         <View style={styles.action}>
-          <ActionButton label="Cancel" kind="secondary" onPress={onCancel} />
+          <ActionButton label={t("Cancel")} kind="secondary" onPress={onCancel} />
         </View>
         <View style={styles.action}>
-          <ActionButton disabled={!valid || saving} label={saving ? "Saving…" : "Save exercise"} onPress={() => void submit()} />
+          <ActionButton
+            disabled={!valid || saving}
+            label={saving ? t("Saving…") : t("Save exercise")}
+            onPress={() => void submit()}
+          />
         </View>
       </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  content: { gap: 6, paddingBottom: 8 },
-  title: { color: colors.text, fontSize: 21, fontWeight: "700", marginBottom: 8 },
-  action: { flex: 1 },
-});
+function createStyles(colors: ReturnType<typeof getPalette>) {
+  return StyleSheet.create({
+    content: { gap: 6, paddingBottom: 8 },
+    title: { color: colors.text, fontSize: 21, fontWeight: "700", marginBottom: 8 },
+    action: { flex: 1 },
+  });
+}

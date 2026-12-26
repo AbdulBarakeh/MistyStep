@@ -13,7 +13,7 @@ import {
   PageScroll,
   Screen,
   SmallButton,
-  sharedStyles,
+  useSharedStyles,
 } from "@/components/ui";
 import { deleteExercise, exportExercise, getPrograms, importData, saveExercise } from "@/database";
 import { scheduleProgramReminders } from "@/reminders";
@@ -23,7 +23,8 @@ import { showError } from "@/utilities/util";
 import { useAppData } from "@/state/app-context";
 
 export default function ExercisesScreen() {
-  const { exercises, reload } = useAppData();
+  const { exercises, reload, language, t } = useAppData();
+  const sharedStyles = useSharedStyles();
   const [formVisible, setFormVisible] = useState(false);
   const [exerciseToEdit, setExerciseToEdit] = useState<Exercise | null>(null);
 
@@ -45,15 +46,15 @@ export default function ExercisesScreen() {
 
   const confirmDelete = (exercise: Exercise) => {
     Alert.alert(
-      "Delete exercise?",
-      `${exercise.name} will be removed from every program and its workout records will be deleted.`,
+      t("Delete exercise?"),
+      t("{0} will be removed from every program and its workout records will be deleted.", exercise.name),
       [
-        { text: "Cancel", style: "cancel" },
+        { text: t("Cancel"), style: "cancel" },
         {
-          text: "Delete",
+          text: t("Delete"),
           style: "destructive",
           onPress: () => {
-            void deleteExercise(exercise.id).then(reload).catch(showError);
+            void deleteExercise(exercise.id).then(reload).catch((error) => showError(error, language));
           },
         },
       ],
@@ -64,7 +65,7 @@ export default function ExercisesScreen() {
     try {
       await shareJsonFile(await exportExercise(exercise), `mistystep-exercise-${safeName(exercise.name)}.json`);
     } catch (error) {
-      showError(error);
+      showError(error, language);
     }
   };
 
@@ -77,12 +78,14 @@ export default function ExercisesScreen() {
       if (Platform.OS !== "web") {
         const updatedPrograms = await getPrograms();
         await Promise.all(
-          updatedPrograms.filter((program) => program.reminderEnabled).map(scheduleProgramReminders),
+          updatedPrograms
+            .filter((program) => program.reminderEnabled)
+            .map((program) => scheduleProgramReminders(program, language)),
         );
       }
-      Alert.alert("Import complete", "The selected MistyStep data has been merged by ID.");
+      Alert.alert(t("Import complete"), t("The selected MistyStep data has been merged by ID."));
     } catch (error) {
-      showError(error);
+      showError(error, language);
     }
   };
 
@@ -90,26 +93,31 @@ export default function ExercisesScreen() {
     <Screen>
       <AppHeader onSettings={() => router.push("/settings")} />
       <PageScroll>
-        <PageHeading title="Exercise catalog" subtitle="Exercises are reusable across your programs." />
+        <PageHeading
+          title={t("Exercise catalog")}
+          subtitle={t("Exercises are reusable across your programs.")}
+        />
         {exercises.length === 0 ? (
-          <EmptyState title="No exercises yet" detail="Add an exercise to get started." />
+          <EmptyState title={t("No exercises yet")} detail={t("Add an exercise to get started.")} />
         ) : exercises.map((exercise) => (
           <Card key={exercise.id}>
             <View style={styles.cardHeader}>
               <View style={styles.exerciseSummary}>
                 <Text style={sharedStyles.cardTitle}>{exercise.name}</Text>
-                <Text style={sharedStyles.muted}>{exercise.pointsPerRep} points per rep</Text>
+                <Text style={sharedStyles.muted}>
+                  {exercise.pointsPerRep} {t("points per rep")}
+                </Text>
               </View>
               <View style={styles.actions}>
-                <SmallButton label="Edit" onPress={() => openForm(exercise)} />
-                <SmallButton label="Export" onPress={() => void shareExercise(exercise)} />
-                <SmallButton destructive label="Delete" onPress={() => confirmDelete(exercise)} />
+                <SmallButton label={t("Edit")} onPress={() => openForm(exercise)} />
+                <SmallButton label={t("Export")} onPress={() => void shareExercise(exercise)} />
+                <SmallButton destructive label={t("Delete")} onPress={() => confirmDelete(exercise)} />
               </View>
             </View>
           </Card>
         ))}
-        <ActionButton label="+ Add exercise" onPress={() => openForm(null)} />
-        <ActionButton kind="secondary" label="Import MistyStep file" onPress={() => void importFile()} />
+        <ActionButton label={t("+ Add exercise")} onPress={() => openForm(null)} />
+        <ActionButton kind="secondary" label={t("Import MistyStep file")} onPress={() => void importFile()} />
       </PageScroll>
 
       <ModalSheet onRequestClose={closeForm} visible={formVisible}>

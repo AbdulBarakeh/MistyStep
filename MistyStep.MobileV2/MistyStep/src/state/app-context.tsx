@@ -9,11 +9,19 @@ import {
   type PropsWithChildren,
   type SetStateAction,
 } from "react";
-import { Platform } from "react-native";
+import { Appearance, Platform } from "react-native";
 
-import { getExercises, getPrograms, getWorkoutRecords, initializeDatabase } from "@/database";
+import {
+  getAppSetting,
+  getExercises,
+  getPrograms,
+  getWorkoutRecords,
+  initializeDatabase,
+  setAppSetting,
+} from "@/database";
+import { translate } from "@/localization";
 import { configureNotifications } from "@/reminders";
-import type { Exercise, ExerciseProgram, WorkoutRecord } from "@/types";
+import type { AppLanguage, Exercise, ExerciseProgram, ThemeMode, WorkoutRecord } from "@/types";
 
 export type ActiveWorkout = {
   program: ExerciseProgram;
@@ -32,6 +40,11 @@ type AppData = {
   records: WorkoutRecord[];
   loading: boolean;
   startupError: string | null;
+  theme: ThemeMode;
+  language: AppLanguage;
+  setTheme: (theme: ThemeMode) => Promise<void>;
+  setLanguage: (language: AppLanguage) => Promise<void>;
+  t: (key: string, ...values: (string | number)[]) => string;
   activeWorkout: ActiveWorkout | null;
   setActiveWorkout: Dispatch<SetStateAction<ActiveWorkout | null>>;
   reload: () => Promise<void>;
@@ -46,6 +59,8 @@ export function AppDataProvider({ children }: PropsWithChildren) {
   const [records, setRecords] = useState<WorkoutRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [startupError, setStartupError] = useState<string | null>(null);
+  const [theme, setThemeState] = useState<ThemeMode>("light");
+  const [language, setLanguageState] = useState<AppLanguage>("en-GB");
   const [activeWorkout, setActiveWorkout] = useState<ActiveWorkout | null>(null);
   const mounted = useRef(false);
 
@@ -64,6 +79,17 @@ export function AppDataProvider({ children }: PropsWithChildren) {
   const load = useCallback(async () => {
     try {
       await initializeDatabase();
+      const [savedTheme, savedLanguage] = await Promise.all([
+        getAppSetting("theme"),
+        getAppSetting("language"),
+      ]);
+      const nextTheme: ThemeMode = savedTheme === "dark" ? "dark" : "light";
+      const nextLanguage: AppLanguage = savedLanguage === "da-DK" ? "da-DK" : "en-GB";
+      if (mounted.current) {
+        setThemeState(nextTheme);
+        setLanguageState(nextLanguage);
+        Appearance.setColorScheme(nextTheme);
+      }
       if (Platform.OS !== "web") await configureNotifications();
       await reload();
       if (mounted.current) setStartupError(null);
@@ -77,6 +103,22 @@ export function AppDataProvider({ children }: PropsWithChildren) {
       if (mounted.current) setLoading(false);
     }
   }, [reload]);
+
+  const setTheme = useCallback(async (nextTheme: ThemeMode) => {
+    await setAppSetting("theme", nextTheme);
+    Appearance.setColorScheme(nextTheme);
+    setThemeState(nextTheme);
+  }, []);
+
+  const setLanguage = useCallback(async (nextLanguage: AppLanguage) => {
+    await setAppSetting("language", nextLanguage);
+    setLanguageState(nextLanguage);
+  }, []);
+
+  const t = useCallback(
+    (key: string, ...values: (string | number)[]) => translate(language, key, ...values),
+    [language],
+  );
 
   const retry = useCallback(async () => {
     setLoading(true);
@@ -100,6 +142,11 @@ export function AppDataProvider({ children }: PropsWithChildren) {
         records,
         loading,
         startupError,
+        theme,
+        language,
+        setTheme,
+        setLanguage,
+        t,
         activeWorkout,
         setActiveWorkout,
         reload,

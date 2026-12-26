@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Alert, Platform, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 
@@ -13,9 +13,9 @@ import {
   PageScroll,
   Screen,
   SmallButton,
-  sharedStyles,
+  useSharedStyles,
 } from "@/components/ui";
-import { colors } from "@/constants/app-theme";
+import { getPalette } from "@/constants/app-theme";
 import {
   deleteProgram,
   exportProgram,
@@ -30,7 +30,9 @@ import { showError } from "@/utilities/util";
 import { useAppData } from "@/state/app-context";
 
 export default function ProgramsScreen() {
-  const { exercises, programs, reload, setActiveWorkout } = useAppData();
+  const { exercises, programs, reload, setActiveWorkout, language, t, theme } = useAppData();
+  const styles = useMemo(() => createStyles(getPalette(theme)), [theme]);
+  const sharedStyles = useSharedStyles();
   const [formVisible, setFormVisible] = useState(false);
   const [programToEdit, setProgramToEdit] = useState<ExerciseProgram | null>(null);
 
@@ -47,7 +49,7 @@ export default function ProgramsScreen() {
   const save = async (program: ExerciseProgram) => {
     await saveProgram(program);
     await reload();
-    if (Platform.OS !== "web") await scheduleProgramReminders(program);
+    if (Platform.OS !== "web") await scheduleProgramReminders(program, language);
     closeForm();
   };
 
@@ -56,7 +58,7 @@ export default function ProgramsScreen() {
       .map((id) => exercises.find((exercise) => exercise.id === id))
       .filter((exercise) => exercise !== undefined);
     if (selectedExercises.length === 0) {
-      Alert.alert("No exercises", "Add at least one exercise to this program before starting.");
+      Alert.alert(t("No exercises"), t("Add at least one exercise to this program before starting."));
       return;
     }
 
@@ -76,22 +78,22 @@ export default function ProgramsScreen() {
 
   const confirmDelete = (program: ExerciseProgram) => {
     Alert.alert(
-      "Delete program?",
-      `${program.name} and all its workout records will be deleted.`,
+      t("Delete program?"),
+      t("{0} and all its workout records will be deleted.", program.name),
       [
-        { text: "Cancel", style: "cancel" },
+        { text: t("Cancel"), style: "cancel" },
         {
-          text: "Delete",
+          text: t("Delete"),
           style: "destructive",
           onPress: () => {
             void deleteProgram(program.id)
               .then(async () => {
                 await reload();
                 if (Platform.OS !== "web") {
-                  await scheduleProgramReminders({ ...program, reminderEnabled: false });
+                  await scheduleProgramReminders({ ...program, reminderEnabled: false }, language);
                 }
               })
-              .catch(showError);
+              .catch((error) => showError(error, language));
           },
         },
       ],
@@ -103,7 +105,7 @@ export default function ProgramsScreen() {
       const contents = await exportProgram(program.id);
       await shareJsonFile(contents, `mistystep-program-${safeName(program.name)}.json`);
     } catch (error) {
-      showError(error);
+      showError(error, language);
     }
   };
 
@@ -118,12 +120,12 @@ export default function ProgramsScreen() {
         await Promise.all(
           updatedPrograms
             .filter((program) => program.reminderEnabled)
-            .map(scheduleProgramReminders),
+            .map((program) => scheduleProgramReminders(program, language)),
         );
       }
-      Alert.alert("Import complete", "The selected MistyStep data has been merged by ID.");
+      Alert.alert(t("Import complete"), t("The selected MistyStep data has been merged by ID."));
     } catch (error) {
-      showError(error);
+      showError(error, language);
     }
   };
 
@@ -131,43 +133,51 @@ export default function ProgramsScreen() {
     <Screen>
       <AppHeader onSettings={() => router.push("/settings")} />
       <PageScroll>
-        <PageHeading title="Your programs" subtitle="Build a routine and keep your momentum." />
+        <PageHeading
+          title={t("Your programs")}
+          subtitle={t("Build a routine and keep your momentum.")}
+        />
         {programs.length === 0 ? (
-          <EmptyState title="No programs yet" detail="Create a circuit from your exercise catalog." />
+          <EmptyState
+            title={t("No programs yet")}
+            detail={t("Create a circuit from your exercise catalog.")}
+          />
         ) : programs.map((program) => (
           <Card key={program.id}>
             <View style={styles.cardHeader}>
               <View style={styles.programSummary}>
                 <Text style={sharedStyles.cardTitle}>{program.name}</Text>
                 <Text style={sharedStyles.muted}>
-                  {program.exerciseIds.length} {program.exerciseIds.length === 1 ? "exercise" : "exercises"}
+                  {t(program.exerciseIds.length === 1 ? "{0} exercise" : "{0} exercises", program.exerciseIds.length)}
                 </Text>
               </View>
               <View style={styles.actions}>
-                <SmallButton label="Edit" onPress={() => openForm(program)} />
-                <SmallButton label="Export" onPress={() => void shareProgram(program)} />
-                <SmallButton destructive label="Delete" onPress={() => confirmDelete(program)} />
+                <SmallButton label={t("Edit")} onPress={() => openForm(program)} />
+                <SmallButton label={t("Export")} onPress={() => void shareProgram(program)} />
+                <SmallButton destructive label={t("Delete")} onPress={() => confirmDelete(program)} />
               </View>
             </View>
             {program.reminderEnabled && (
-              <Text style={styles.reminderText}>Reminder · {reminderDescription(program)}</Text>
+              <Text style={styles.reminderText}>
+                {t("Reminder")} · {reminderDescription(program, language)}
+              </Text>
             )}
             <View style={styles.programActions}>
               <View style={styles.primaryAction}>
-                <ActionButton label="Start workout" onPress={() => start(program)} />
+                <ActionButton label={t("Start workout")} onPress={() => start(program)} />
               </View>
               <View style={styles.secondaryAction}>
                 <ActionButton
                   kind="secondary"
-                  label="Records"
+                  label={t("Records")}
                   onPress={() => router.push({ pathname: "/records", params: { programId: program.id } })}
                 />
               </View>
             </View>
           </Card>
         ))}
-        <ActionButton label="+ Create program" onPress={() => openForm(null)} />
-        <ActionButton kind="secondary" label="Import MistyStep file" onPress={() => void importFile()} />
+        <ActionButton label={t("+ Create program")} onPress={() => openForm(null)} />
+        <ActionButton kind="secondary" label={t("Import MistyStep file")} onPress={() => void importFile()} />
       </PageScroll>
 
       <ModalSheet onRequestClose={closeForm} visible={formVisible}>
@@ -188,7 +198,8 @@ function safeName(value: string): string {
   return value.trim().replace(/[^a-z0-9_-]+/gi, "-").replace(/^-+|-+$/g, "") || "program";
 }
 
-const styles = StyleSheet.create({
+function createStyles(colors: ReturnType<typeof getPalette>) {
+  return StyleSheet.create({
   cardHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   programSummary: { flex: 1, gap: 4 },
   actions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 4 },
@@ -196,4 +207,5 @@ const styles = StyleSheet.create({
   programActions: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 },
   primaryAction: { flex: 1 },
   secondaryAction: { width: 104 },
-});
+  });
+}

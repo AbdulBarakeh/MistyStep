@@ -1,4 +1,4 @@
-import type { PropsWithChildren } from "react";
+import { useMemo, type PropsWithChildren } from "react";
 import {
   Pressable,
   ScrollView,
@@ -11,13 +11,16 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { colors } from "@/constants/app-theme";
+import { getPalette } from "@/constants/app-theme";
+import { useAppData } from "@/state/app-context";
 
 export function Screen({ children }: PropsWithChildren) {
+  const styles = useStyles();
   return <SafeAreaView edges={["top", "left", "right"]} style={styles.screen}>{children}</SafeAreaView>;
 }
 
 export function PageScroll({ children }: PropsWithChildren) {
+  const styles = useStyles();
   return (
     <ScrollView
       contentContainerStyle={styles.pageContent}
@@ -29,6 +32,7 @@ export function PageScroll({ children }: PropsWithChildren) {
 }
 
 export function PageHeading({ title, subtitle }: { title: string; subtitle: string }) {
+  const styles = useStyles();
   return (
     <View style={styles.heading}>
       <Text style={styles.title}>{title}</Text>
@@ -38,14 +42,16 @@ export function PageHeading({ title, subtitle }: { title: string; subtitle: stri
 }
 
 export function AppHeader({ onSettings }: { onSettings: () => void }) {
+  const styles = useStyles();
+  const { t } = useAppData();
   return (
     <View style={styles.appHeader}>
       <View>
         <Text style={styles.brand}>MistyStep</Text>
-        <Text style={styles.subtitle}>Circuit training</Text>
+        <Text style={styles.subtitle}>{t("Circuit training")}</Text>
       </View>
       <Pressable
-        accessibilityLabel="Settings"
+        accessibilityLabel={t("Settings")}
         accessibilityRole="button"
         onPress={onSettings}
         style={({ pressed }) => [styles.settingsButton, pressed && styles.pressed]}
@@ -57,14 +63,17 @@ export function AppHeader({ onSettings }: { onSettings: () => void }) {
 }
 
 export function Card({ children, style }: PropsWithChildren<{ style?: ViewStyle }>) {
+  const styles = useStyles();
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
 export function EmptyState({ title, detail }: { title: string; detail: string }) {
+  const styles = useStyles();
+  const sharedStyles = useSharedStyles();
   return (
     <View style={styles.emptyState}>
       <Text style={styles.emptyMark}>◇</Text>
-      <Text style={styles.cardTitle}>{title}</Text>
+      <Text style={sharedStyles.cardTitle}>{title}</Text>
       <Text style={styles.subtitle}>{detail}</Text>
     </View>
   );
@@ -81,6 +90,7 @@ export function ActionButton({
   kind?: "primary" | "secondary" | "destructive";
   disabled?: boolean;
 }) {
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
@@ -117,6 +127,7 @@ export function SmallButton({
   onPress: () => void;
   destructive?: boolean;
 }) {
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
@@ -133,6 +144,7 @@ export function FormField({
   containerStyle,
   ...props
 }: Omit<TextInputProps, "style"> & { label: string; containerStyle?: ViewStyle }) {
+  const styles = useStyles();
   return (
     <View style={[styles.field, containerStyle]}>
       <Text style={styles.fieldLabel}>{label}</Text>
@@ -154,6 +166,7 @@ export function CheckRow({
   label: string;
   onPress: () => void;
 }) {
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="checkbox"
@@ -169,16 +182,29 @@ export function CheckRow({
   );
 }
 
-export const sharedStyles = StyleSheet.create({
+export function useSharedStyles() {
+  const { theme } = useAppData();
+  return useMemo(() => createSharedStyles(getPalette(theme)), [theme]);
+}
+
+function useStyles() {
+  const { theme } = useAppData();
+  return useMemo(() => createStyles(getPalette(theme)), [theme]);
+}
+
+function createSharedStyles(colors: ReturnType<typeof getPalette>) {
+  return StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 9 },
   rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
   muted: { color: colors.muted, fontSize: 13, lineHeight: 19 },
   cardTitle: { color: colors.text, fontSize: 16, fontWeight: "700" },
   body: { color: colors.text, fontSize: 15, lineHeight: 22 },
   divider: { height: 1, backgroundColor: colors.border, marginVertical: 6 },
-});
+  });
+}
 
-const styles = StyleSheet.create({
+function createStyles(colors: ReturnType<typeof getPalette>) {
+  return StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   pageContent: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 30, gap: 12 },
   heading: { marginVertical: 8, gap: 4 },
@@ -225,7 +251,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   emptyMark: { color: colors.primary, fontSize: 30 },
-  cardTitle: { color: colors.text, fontSize: 16, fontWeight: "700" },
   button: {
     minHeight: 46,
     paddingHorizontal: 16,
@@ -276,4 +301,5 @@ const styles = StyleSheet.create({
   checkboxChecked: { borderColor: colors.primary, backgroundColor: colors.primary },
   checkmark: { color: colors.surface, fontSize: 15, fontWeight: "800" },
   checkLabel: { color: colors.text, fontSize: 14, fontWeight: "600", flex: 1 },
-});
+  });
+}

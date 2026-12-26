@@ -2,7 +2,9 @@ import * as Notifications from "expo-notifications";
 import { AndroidImportance } from "expo-notifications";
 import { Platform } from "react-native";
 
-import type { ExerciseProgram } from "./types";
+import { translate } from "@/localization";
+import { formatTime } from "@/utilities/util";
+import type { AppLanguage, ExerciseProgram } from "./types";
 
 const weekdayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -19,11 +21,13 @@ export async function configureNotifications(): Promise<void> {
   await Notifications.setNotificationChannelAsync("workout-reminders", {
     name: "Workout reminders",
     importance: AndroidImportance.DEFAULT,
-    sound: "default",
   });
 }
 
-export async function scheduleProgramReminders(program: ExerciseProgram): Promise<void> {
+export async function scheduleProgramReminders(
+  program: ExerciseProgram,
+  language: AppLanguage = "en-GB",
+): Promise<void> {
   if (Platform.OS === "web") {
     if (program.reminderEnabled) {
       throw new Error("Workout reminders are available on iOS and Android only.");
@@ -71,10 +75,10 @@ export async function scheduleProgramReminders(program: ExerciseProgram): Promis
   for (const weekday of program.reminderDays) {
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: "Time for MistyStep",
-        body: `Your ${program.name} workout is ready.`,
+        title: translate(language, "Time for MistyStep"),
+        body: translate(language, "Your {0} workout is ready.", program.name),
         data: { programId: program.id },
-        sound: "default",
+        sound: true,
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.WEEKLY,
@@ -87,15 +91,8 @@ export async function scheduleProgramReminders(program: ExerciseProgram): Promis
   }
 }
 
-export function reminderDescription(program: ExerciseProgram): string {
+export function reminderDescription(program: ExerciseProgram, language: AppLanguage): string {
   if (!program.reminderEnabled) return "";
-  const days = program.reminderDays.map((day) => weekdayNames[day]).join(", ");
-  return `${days} at ${formatTime(program.reminderTime ?? "09:00")}`;
-}
-
-function formatTime(value: string): string {
-  const [hour, minute] = value.split(":").map(Number);
-  const date = new Date();
-  date.setHours(hour, minute, 0, 0);
-  return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const days = program.reminderDays.map((day) => translate(language, weekdayNames[day])).join(", ");
+  return translate(language, "{0} at {1}", days, formatTime(program.reminderTime ?? "09:00", language));
 }

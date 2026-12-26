@@ -1,5 +1,5 @@
-import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
-import { useState } from "react";
+import DateTimePicker, { type DateTimePickerChangeEvent } from "@react-native-community/datetimepicker";
+import { useMemo, useState } from "react";
 import {
   Alert,
   Platform,
@@ -11,8 +11,9 @@ import {
   View,
 } from "react-native";
 
-import { CheckRow, ActionButton, FormField, SmallButton, sharedStyles } from "@/components/ui";
-import { colors } from "@/constants/app-theme";
+import { CheckRow, ActionButton, FormField, SmallButton, useSharedStyles } from "@/components/ui";
+import { getPalette } from "@/constants/app-theme";
+import { useAppData } from "@/state/app-context";
 import type { Exercise, ExerciseProgram, PointBand } from "@/types";
 import { formatTime, newId } from "@/utilities/util";
 
@@ -29,6 +30,9 @@ export function ProgramForm({
   onCancel: () => void;
   onSave: (program: ExerciseProgram) => Promise<void>;
 }) {
+  const { theme, language, t } = useAppData();
+  const styles = useMemo(() => createStyles(getPalette(theme)), [theme]);
+  const sharedStyles = useSharedStyles();
   const [name, setName] = useState(initial?.name ?? "");
   const [exerciseIds, setExerciseIds] = useState(initial?.exerciseIds ?? []);
   const [reminderEnabled, setReminderEnabled] = useState(initial?.reminderEnabled ?? false);
@@ -50,12 +54,10 @@ export function ProgramForm({
         : [...selected, day].sort((a, b) => a - b),
     );
   };
-  const handleTimeChange = (_event: DateTimePickerEvent, selected?: Date) => {
-    if (selected) {
-      setReminderTime(
-        `${String(selected.getHours()).padStart(2, "0")}:${String(selected.getMinutes()).padStart(2, "0")}`,
-      );
-    }
+  const handleTimeChange = (_event: DateTimePickerChangeEvent, selected: Date) => {
+    setReminderTime(
+      `${String(selected.getHours()).padStart(2, "0")}:${String(selected.getMinutes()).padStart(2, "0")}`,
+    );
     if (Platform.OS === "android") setShowTimePicker(false);
   };
 
@@ -96,7 +98,10 @@ export function ProgramForm({
         pointTable,
       });
     } catch (error) {
-      Alert.alert("Could not save program", error instanceof Error ? error.message : "Please try again.");
+      Alert.alert(
+        t("Could not save program"),
+        error instanceof Error ? t(error.message) : t("Please try again."),
+      );
     } finally {
       setSaving(false);
     }
@@ -114,18 +119,20 @@ export function ProgramForm({
       keyboardShouldPersistTaps="handled"
       nestedScrollEnabled
     >
-      <Text style={styles.title}>{initial ? "Edit program" : "New program"}</Text>
+      <Text style={styles.title}>{t(initial ? "Edit program" : "New program")}</Text>
       <FormField
         autoFocus
-        label="Program name"
+        label={t("Program name")}
         onChangeText={setName}
-        placeholder="e.g. Morning circuit"
+        placeholder={t("e.g. Morning circuit")}
         value={name}
       />
 
-      <Text style={styles.label}>Exercises</Text>
+      <Text style={styles.label}>{t("Exercises")}</Text>
       {exercises.length === 0 ? (
-        <Text style={sharedStyles.muted}>Add exercises in the catalog before creating a program.</Text>
+        <Text style={sharedStyles.muted}>
+          {t("Add exercises in the catalog before creating a program.")}
+        </Text>
       ) : exercises.map((exercise) => (
         <CheckRow
           key={exercise.id}
@@ -138,18 +145,18 @@ export function ProgramForm({
       <View style={styles.inlineFields}>
         <FormField
           containerStyle={styles.inlineField}
-          label="Exercise timer (sec)"
+          label={t("Exercise timer (sec)")}
           keyboardType="number-pad"
           onChangeText={setDuration}
-          placeholder="Optional"
+          placeholder={t("Optional")}
           value={duration}
         />
         <FormField
           containerStyle={styles.inlineField}
-          label="Rest timer (sec)"
+          label={t("Rest timer (sec)")}
           keyboardType="number-pad"
           onChangeText={setPause}
-          placeholder="Optional"
+          placeholder={t("Optional")}
           value={pause}
         />
       </View>
@@ -159,12 +166,12 @@ export function ProgramForm({
         <>
           <CheckRow
             checked={reminderEnabled}
-            label="Workout reminders"
+            label={t("Workout reminders")}
             onPress={() => setReminderEnabled((enabled) => !enabled)}
           />
           {reminderEnabled && (
             <View style={styles.reminderSection}>
-              <Text style={styles.label}>Repeat on</Text>
+              <Text style={styles.label}>{t("Repeat on")}</Text>
               <View style={styles.weekdays}>
                 {weekdays.map((day, index) => {
                   const selected = reminderDays.includes(index);
@@ -176,74 +183,85 @@ export function ProgramForm({
                       onPress={() => toggleDay(index)}
                       style={[styles.dayChip, selected && styles.dayChipSelected]}
                     >
-                      <Text style={[styles.dayLabel, selected && styles.dayLabelSelected]}>{day}</Text>
+                      <Text style={[styles.dayLabel, selected && styles.dayLabelSelected]}>
+                        {t(day)}
+                      </Text>
                     </Pressable>
                   );
                 })}
               </View>
-              <Text style={styles.label}>Reminder time</Text>
+              <Text style={styles.label}>{t("Reminder time")}</Text>
               <Pressable
                 accessibilityRole="button"
                 onPress={() => setShowTimePicker(true)}
                 style={styles.timeButton}
               >
-                <Text style={styles.timeText}>{formatTime(reminderTime)}</Text>
-                <Text style={sharedStyles.muted}>Change</Text>
+                <Text style={styles.timeText}>{formatTime(reminderTime, language)}</Text>
+                <Text style={sharedStyles.muted}>{t("Change")}</Text>
               </Pressable>
               {showTimePicker && (
                 <View>
                   <DateTimePicker
                     display={Platform.OS === "ios" ? "spinner" : "default"}
+                    locale={language}
                     mode="time"
-                    onChange={handleTimeChange}
+                    onValueChange={handleTimeChange}
                     value={pickerDate}
                   />
                   {Platform.OS === "ios" && (
-                    <ActionButton label="Done" kind="secondary" onPress={() => setShowTimePicker(false)} />
+                    <ActionButton
+                      label={t("Done")}
+                      kind="secondary"
+                      onPress={() => setShowTimePicker(false)}
+                    />
                   )}
                 </View>
               )}
-              <Text style={styles.helperText}>A notification repeats on each selected day.</Text>
+              <Text style={styles.helperText}>
+                {t("A notification repeats on each selected day.")}
+              </Text>
             </View>
           )}
         </>
       ) : (
-        <Text style={sharedStyles.muted}>Scheduled reminders are available on iOS and Android.</Text>
+        <Text style={sharedStyles.muted}>
+          {t("Scheduled reminders are available on iOS and Android.")}
+        </Text>
       )}
 
       <View style={sharedStyles.divider} />
-      <Text style={styles.label}>Point table (optional)</Text>
+      <Text style={styles.label}>{t("Point table (optional)")}</Text>
       {pointTable.map((band, index) => (
         <View key={`point-band-${index}`} style={styles.bandRow}>
           <TextInput
-            accessibilityLabel="Category"
+            accessibilityLabel={t("Category")}
             onChangeText={(category) => updateBand(index, { category })}
-            placeholder="Category"
+            placeholder={t("Category")}
             style={[styles.input, styles.bandCategory]}
             value={band.category}
           />
           <TextInput
-            accessibilityLabel="Minimum points"
+            accessibilityLabel={t("Minimum points")}
             keyboardType="decimal-pad"
             onChangeText={(value) => updateBand(index, {
               minimumPoints: value.trim() === "" ? 0 : Number(value),
             })}
-            placeholder="From"
+            placeholder={t("From points")}
             style={[styles.input, styles.bandPoints]}
             value={String(band.minimumPoints)}
           />
           <TextInput
-            accessibilityLabel="Maximum points"
+            accessibilityLabel={t("Maximum points")}
             keyboardType="decimal-pad"
             onChangeText={(value) => updateBand(index, {
               maximumPoints: value.trim() === "" ? null : Number(value),
             })}
-            placeholder="To"
+            placeholder={t("To points")}
             style={[styles.input, styles.bandPoints]}
             value={band.maximumPoints === null ? "" : String(band.maximumPoints)}
           />
           <Pressable
-            accessibilityLabel="Remove point category"
+            accessibilityLabel={t("Remove point category")}
             accessibilityRole="button"
             hitSlop={8}
             onPress={() => setPointTable((all) => all.filter((_, position) => position !== index))}
@@ -253,7 +271,7 @@ export function ProgramForm({
         </View>
       ))}
       <SmallButton
-        label="+ Add point category"
+        label={t("+ Add point category")}
         onPress={() => setPointTable((all) => [
           ...all,
           { category: "", minimumPoints: 0, maximumPoints: null },
@@ -262,12 +280,12 @@ export function ProgramForm({
 
       <View style={styles.actions}>
         <View style={styles.action}>
-          <ActionButton label="Cancel" kind="secondary" onPress={onCancel} />
+          <ActionButton label={t("Cancel")} kind="secondary" onPress={onCancel} />
         </View>
         <View style={styles.action}>
           <ActionButton
             disabled={!valid || saving}
-            label={saving ? "Saving..." : "Save program"}
+            label={saving ? t("Saving...") : t("Save program")}
             onPress={() => void submit()}
           />
         </View>
@@ -276,51 +294,53 @@ export function ProgramForm({
   );
 }
 
-const styles = StyleSheet.create({
-  content: { gap: 8, paddingBottom: 8 },
-  title: { color: colors.text, fontSize: 21, fontWeight: "700", marginBottom: 5 },
-  label: { color: colors.text, fontSize: 13, fontWeight: "600" },
-  inlineFields: { flexDirection: "row", gap: 8 },
-  inlineField: { flex: 1 },
-  reminderSection: { gap: 8, paddingHorizontal: 3, paddingBottom: 4 },
-  weekdays: { flexDirection: "row", justifyContent: "space-between", gap: 4 },
-  dayChip: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.background,
-  },
-  dayChipSelected: { backgroundColor: colors.primary },
-  dayLabel: { color: colors.muted, fontSize: 11, fontWeight: "700" },
-  dayLabelSelected: { color: colors.surface },
-  timeButton: {
-    minHeight: 46,
-    paddingHorizontal: 12,
-    borderRadius: 11,
-    borderWidth: 1,
-    borderColor: colors.border,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  timeText: { color: colors.text, fontSize: 15, fontWeight: "600" },
-  helperText: { color: colors.muted, fontSize: 12, lineHeight: 17 },
-  bandRow: { flexDirection: "row", gap: 5, alignItems: "center" },
-  input: {
-    minHeight: 44,
-    paddingHorizontal: 9,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    color: colors.text,
-    fontSize: 14,
-  },
-  bandCategory: { flex: 2 },
-  bandPoints: { flex: 1 },
-  deleteMark: { color: colors.danger, fontSize: 25, paddingHorizontal: 3 },
-  actions: { flexDirection: "row", gap: 9, marginTop: 8 },
-  action: { flex: 1 },
-});
+function createStyles(colors: ReturnType<typeof getPalette>) {
+  return StyleSheet.create({
+    content: { gap: 8, paddingBottom: 8 },
+    title: { color: colors.text, fontSize: 21, fontWeight: "700", marginBottom: 5 },
+    label: { color: colors.text, fontSize: 13, fontWeight: "600" },
+    inlineFields: { flexDirection: "row", gap: 8 },
+    inlineField: { flex: 1 },
+    reminderSection: { gap: 8, paddingHorizontal: 3, paddingBottom: 4 },
+    weekdays: { flexDirection: "row", justifyContent: "space-between", gap: 4 },
+    dayChip: {
+      width: 40,
+      height: 40,
+      borderRadius: 13,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.background,
+    },
+    dayChipSelected: { backgroundColor: colors.primary },
+    dayLabel: { color: colors.muted, fontSize: 11, fontWeight: "700" },
+    dayLabelSelected: { color: colors.surface },
+    timeButton: {
+      minHeight: 46,
+      paddingHorizontal: 12,
+      borderRadius: 11,
+      borderWidth: 1,
+      borderColor: colors.border,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    timeText: { color: colors.text, fontSize: 15, fontWeight: "600" },
+    helperText: { color: colors.muted, fontSize: 12, lineHeight: 17 },
+    bandRow: { flexDirection: "row", gap: 5, alignItems: "center" },
+    input: {
+      minHeight: 44,
+      paddingHorizontal: 9,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      color: colors.text,
+      fontSize: 14,
+    },
+    bandCategory: { flex: 2 },
+    bandPoints: { flex: 1 },
+    deleteMark: { color: colors.danger, fontSize: 25, paddingHorizontal: 3 },
+    actions: { flexDirection: "row", gap: 9, marginTop: 8 },
+    action: { flex: 1 },
+  });
+}

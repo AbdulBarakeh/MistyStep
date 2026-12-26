@@ -1,4 +1,5 @@
 import type { PropsWithChildren } from "react";
+import { useMemo } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -8,7 +9,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { colors } from "@/constants/app-theme";
+import { getPalette } from "@/constants/app-theme";
+import { useAppData } from "@/state/app-context";
 
 export function ModalSheet({
   visible,
@@ -18,6 +20,8 @@ export function ModalSheet({
   visible: boolean;
   onRequestClose: () => void;
 }>) {
+  const { theme } = useAppData();
+  const styles = useMemo(() => createStyles(getPalette(theme)), [theme]);
   return (
     <Modal
       animationType="slide"
@@ -39,23 +43,25 @@ export function ModalSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "#101a1480" },
-  sheet: {
-    maxHeight: "94%",
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 18,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    backgroundColor: colors.surface,
-  },
-  handle: {
-    width: 38,
-    height: 4,
-    alignSelf: "center",
-    marginBottom: 12,
-    borderRadius: 2,
-    backgroundColor: "#cbd3ce",
-  },
-});
+function createStyles(colors: ReturnType<typeof getPalette>) {
+  return StyleSheet.create({
+    backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "#101a1480" },
+    sheet: {
+      maxHeight: "94%",
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      paddingBottom: 18,
+      borderTopLeftRadius: 22,
+      borderTopRightRadius: 22,
+      backgroundColor: colors.surface,
+    },
+    handle: {
+      width: 38,
+      height: 4,
+      alignSelf: "center",
+      marginBottom: 12,
+      borderRadius: 2,
+      backgroundColor: colors.border,
+    },
+  });
+}
