@@ -44,3 +44,7 @@ The `Build, test, and deploy MistyStep` GitHub Actions workflow builds and runs 
 For the first deployment, open the repository's **Settings → Pages** and set **Build and deployment → Source** to **GitHub Actions**. The project site is published at <https://abdulbarakeh.github.io/mistystep/>. The workflow configures the project-site base path, PWA service worker, and SPA route fallback for that URL.
 
 See [MistyStep.PlaywrightTests/README.md](MistyStep.PlaywrightTests/README.md) for local and CI test setup.
+
+## Mobile app
+
+The Expo React Native app is in [MistyStep.Mobile](MistyStep.Mobile/README.md). It stores exercises, programs, and workout records in a local SQLite database and can schedule native weekly workout reminders.
