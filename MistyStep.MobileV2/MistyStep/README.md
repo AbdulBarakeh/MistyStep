@@ -23,6 +23,23 @@ In the output, you'll find options to open the app in a
 - [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
 - [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
 
+## Build an installable Android APK
+
+Install Node.js, Java 17, and the Android SDK, then run this from the mobile app directory:
+
+```bash
+npm ci
+npm run build:android:apk
+```
+
+The APK is generated at `android/app/build/outputs/apk/release/app-release.apk`. Android requires APKs to be signed; this build uses the automatically generated debug key and does not require a Play Store account. With a USB-connected phone and USB debugging enabled, install it with:
+
+```bash
+adb install -r android/app/build/outputs/apk/release/app-release.apk
+```
+
+To build and publish it as a GitHub Release, push a tag such as `mistystep-mobile-v1.0.0`. The `Android APK release` workflow uploads the APK to that release. GitHub-hosted runners may use different debug keys between runs, so installing a later GitHub-built APK over an earlier one may require uninstalling the old app first; uninstalling removes its local data.
+
 You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
 
 ## Get a fresh project
