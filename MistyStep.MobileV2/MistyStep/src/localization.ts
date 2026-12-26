@@ -160,6 +160,8 @@ const danish: Record<string, string> = {
   "CURRENT EXERCISE": "AKTUEL ØVELSE",
   "Take a breather": "Tag en pause",
   "Repetitions": "Gentagelser",
+  "Decrease repetitions": "Træk én gentagelse fra",
+  "Increase repetitions": "Læg én gentagelse til",
   "Workout score so far: {0} points": "Træningsresultat indtil nu: {0} point",
   "Skip rest": "Spring pausen over",
   "Next exercise": "Næste øvelse",

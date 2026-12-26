@@ -181,6 +181,17 @@ export default function WorkoutScreen() {
       params: completion,
     });
   };
+  const adjustRepetitions = (amount: number) => {
+    setActiveWorkout((current) => {
+      if (!current) return current;
+      const repetitions = Number(current.reps);
+      const nextRepetitions = Math.max(
+        0,
+        (Number.isFinite(repetitions) ? repetitions : 0) + amount,
+      );
+      return { ...current, reps: String(nextRepetitions) };
+    });
+  };
 
   return (
     <Screen>
@@ -210,16 +221,34 @@ export default function WorkoutScreen() {
             {exercise.pointsPerRep} {t("points per rep")}
           </Text>
           <Text style={styles.repsLabel}>{t("Repetitions")}</Text>
-          <TextInput
-            accessibilityLabel="Repetitions"
-            keyboardType="decimal-pad"
-            onChangeText={(reps) =>
-              setActiveWorkout((current) => current ? { ...current, reps } : null)
-            }
-            selectTextOnFocus
-            style={styles.repsInput}
-            value={workout.reps}
-          />
+          <View style={styles.repsControls}>
+            <Pressable
+              accessibilityLabel={t("Decrease repetitions")}
+              accessibilityRole="button"
+              onPress={() => adjustRepetitions(-1)}
+              style={styles.repsAdjustButton}
+            >
+              <Text style={styles.repsAdjustSign}>-</Text>
+            </Pressable>
+            <TextInput
+              accessibilityLabel={t("Repetitions")}
+              keyboardType="decimal-pad"
+              onChangeText={(reps) =>
+                setActiveWorkout((current) => current ? { ...current, reps } : null)
+              }
+              selectTextOnFocus
+              style={styles.repsInput}
+              value={workout.reps}
+            />
+            <Pressable
+              accessibilityLabel={t("Increase repetitions")}
+              accessibilityRole="button"
+              onPress={() => adjustRepetitions(1)}
+              style={styles.repsAdjustButton}
+            >
+              <Text style={styles.repsAdjustSign}>+</Text>
+            </Pressable>
+          </View>
           {workout.remainingSeconds !== null && (
             <Text accessibilityLiveRegion="polite" style={styles.timer}>
               {formatDuration(workout.remainingSeconds)}
@@ -287,7 +316,20 @@ function createStyles(colors: ReturnType<typeof getPalette>) {
   phase: { color: colors.primary, fontSize: 11, fontWeight: "800", letterSpacing: 1.1 },
   exerciseName: { color: colors.text, fontSize: 27, fontWeight: "700", marginVertical: 4 },
   repsLabel: { color: colors.text, fontSize: 13, fontWeight: "600", marginTop: 6 },
+  repsControls: { flexDirection: "row", alignItems: "center", gap: 10 },
+  repsAdjustButton: {
+    width: 58,
+    minHeight: 70,
+    justifyContent: "center",
+    alignItems: "center",
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background,
+  },
+  repsAdjustSign: { color: colors.primary, fontSize: 30, fontWeight: "700" },
   repsInput: {
+    flex: 1,
     minHeight: 70,
     borderRadius: 14,
     borderWidth: 1,
