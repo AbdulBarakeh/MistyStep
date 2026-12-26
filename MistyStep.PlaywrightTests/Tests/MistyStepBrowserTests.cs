@@ -151,7 +151,7 @@ public class MistyStepBrowserTests : PageTest
             var programmeCard = Page.Locator(".catalog-item")
                 .Filter(new LocatorFilterOptions { HasTextString = programmeName });
             await programmeCard.GetByRole(AriaRole.Button, new() { Name = "Edit programme" }).ClickAsync();
-            await Expect(Page.GetByRole(AriaRole.Textbox, new() { Name = "Exercises" })).ToHaveValueAsync("");
+            await Expect(Page.GetByRole(AriaRole.Dialog).GetByText(backup.ExerciseName)).ToHaveCountAsync(0);
             await Page.GetByRole(AriaRole.Button, new() { Name = "Cancel" }).ClickAsync();
         }
     }
